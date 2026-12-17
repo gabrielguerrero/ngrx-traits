@@ -168,10 +168,52 @@ export function toFilterOptions<Filter extends Record<string, unknown>>(
   return { filter: options } as any;
 }
 
+/**
+ * Fills the keys of defaultFilter that a filter restored from the url does not
+ * carry, so links created before a field was added to the filter keep working.
+ * Each missing key takes the value it has in the current filter, or the
+ * default when the current filter has no such key. Keys the url does carry are
+ * kept as they are, including null; keys not in defaultFilter are left alone.
+ * Top level only.
+ *
+ * The default filter mapper of withEntitiesSyncToRouteQueryParams does this
+ * when fillMissingFilterKeys: true; call it from a custom filterMapper to get
+ * the same. JSON.stringify drops undefined fields, so a field cleared to
+ * undefined would be refilled on restore: declare empty fields as null.
+ */
+export function fillMissingFilterKeys<Filter>(
+  filter: Partial<Filter>,
+  currentFilter: Filter | undefined,
+  defaultFilter: Filter | undefined,
+): Filter {
+  if (
+    !filter ||
+    typeof filter !== 'object' ||
+    !defaultFilter ||
+    typeof defaultFilter !== 'object'
+  ) {
+    return filter as Filter;
+  }
+  const current =
+    currentFilter && typeof currentFilter === 'object'
+      ? (currentFilter as Record<string, unknown>)
+      : undefined;
+  const result = { ...filter } as Record<string, unknown>;
+  for (const key of Object.keys(defaultFilter)) {
+    if (Object.hasOwn(result, key)) continue;
+    result[key] =
+      current && Object.hasOwn(current, key)
+        ? current[key]
+        : (defaultFilter as Record<string, unknown>)[key];
+  }
+  return result as Filter;
+}
+
 export function getQueryMapperForEntitiesFilter<Filter>(config?: {
   collection?: string;
   filterMapper?: FilterQueryMapper<Filter>;
   skipLoadingCall?: boolean;
+  fillMissingFilterKeys?: boolean;
 }): QueryMapper<
   typeof config extends { filterMapper: FilterQueryMapper<infer T> }
     ? T
@@ -191,7 +233,13 @@ export function getQueryMapperForEntitiesFilter<Filter>(config?: {
             currentFilter,
           )
         : query.filter
-          ? JSON.parse(query.filter)
+          ? config?.fillMissingFilterKeys
+            ? fillMissingFilterKeys(
+                JSON.parse(query.filter),
+                currentFilter,
+                defaultFilter,
+              )
+            : JSON.parse(query.filter)
           : undefined;
 
       if (filter) {
