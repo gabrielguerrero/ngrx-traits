@@ -3,6 +3,7 @@ import { TestScheduler } from 'rxjs/testing';
 
 import {
   debounceFilterPipe,
+  fillMissingFilterKeys,
   toFilterOptions,
 } from './with-entities-filter.util';
 
@@ -370,5 +371,71 @@ describe('debounceFilterPipe', () => {
         });
       });
     });
+  });
+});
+
+describe('fillMissingFilterKeys', () => {
+  type F = { search: string; category: string | null; page: number };
+  const defaultFilter: F = { search: '', category: 'all', page: 1 };
+
+  it('should fill a key missing from the url with the current value', () => {
+    const current: F = { search: 'x', category: 'books', page: 3 };
+    expect(
+      fillMissingFilterKeys({ search: 'foo' }, current, defaultFilter),
+    ).toEqual({ search: 'foo', category: 'books', page: 3 });
+  });
+
+  it('should fall back to the default when the current filter lacks the key', () => {
+    const current = { search: 'x' } as F;
+    expect(
+      fillMissingFilterKeys({ search: 'foo' }, current, defaultFilter),
+    ).toEqual({ search: 'foo', category: 'all', page: 1 });
+  });
+
+  it('should fall back to the default when there is no current filter', () => {
+    expect(
+      fillMissingFilterKeys({ search: 'foo' }, undefined, defaultFilter),
+    ).toEqual({ search: 'foo', category: 'all', page: 1 });
+  });
+
+  it('should keep the url values, null included', () => {
+    const current: F = { search: 'x', category: 'books', page: 3 };
+    expect(
+      fillMissingFilterKeys(
+        { search: 'foo', category: null, page: 2 },
+        current,
+        defaultFilter,
+      ),
+    ).toEqual({ search: 'foo', category: null, page: 2 });
+  });
+
+  it('should keep a current value that is null or undefined, not the default', () => {
+    const current = { search: 'x', category: null, page: undefined } as any;
+    expect(
+      fillMissingFilterKeys({ search: 'foo' }, current, defaultFilter),
+    ).toEqual({ search: 'foo', category: null, page: undefined });
+  });
+
+  it('should leave keys that are not in the default filter alone', () => {
+    expect(
+      fillMissingFilterKeys(
+        { search: 'foo', removedField: 1 } as any,
+        undefined,
+        defaultFilter,
+      ),
+    ).toEqual({ search: 'foo', category: 'all', page: 1, removedField: 1 });
+  });
+
+  it('should return the filter as is when there is no default filter', () => {
+    const filter = { search: 'foo' };
+    expect(
+      fillMissingFilterKeys<{ search: string }>(filter, undefined, undefined),
+    ).toBe(filter);
+  });
+
+  it('should not mutate the given filter', () => {
+    const filter = { search: 'foo' };
+    fillMissingFilterKeys(filter, undefined, defaultFilter);
+    expect(filter).toEqual({ search: 'foo' });
   });
 });

@@ -43,6 +43,7 @@ import { ParseId, QueryMapper } from './with-sync-to-route-query-params.util';
  * @param config.onQueryParamsLoaded A function to be called when the query params are loaded into the store, (only gets called once).
  * @param config.defaultDebounce The default debounce time to use sync the store changes back to the route query params.
  * @param config.skipLoadingCall When true, restoring state from query params will update the store state but will not trigger a backend call to fetch entities. Default is false.
+ * @param config.fillMissingFilterKeys When true, the default filter mapper fills the fields of defaultFilter that the restored url filter does not carry, with their current value or else their default (top level only, extra url fields are kept). Keeps old links working when fields are added to the filter. Has no effect with a custom filterMapper (see fillMissingFilterKeys to do it by hand). Default is false.
  * @param config.parseId How the selected ids read from the url (always strings) are turned back into entity ids: 'string' (default), 'number', or a function returning the id, or undefined to ignore it.
  * @param options - Two-argument form only: the behavior options listed above
  *
@@ -153,6 +154,29 @@ import { ParseId, QueryMapper } from './with-sync-to-route-query-params.util';
  *);
  * // ?product-search=tv&product-maxPrice=100&product-from=2026-08-11
  * // instead of ?product-filter=%7B%22search%22%3A%22tv%22%2C%22maxPrice%22...
+ *
+ * @example
+ * // fillMissingFilterKeys keeps old links working when fields are added to
+ * // the filter
+ * const productEntityConfig = entityConfig({
+ *   entity: type<Product>(),
+ *   collection: 'product',
+ * });
+ * export const ProductsRemoteStore = signalStore(
+ *   { providedIn: 'root' },
+ *   withEntities(productEntityConfig),
+ *   withCallStatus(productEntityConfig, { initialValue: 'loading' }),
+ *   withEntitiesRemoteFilter(productEntityConfig, {
+ *     defaultFilter: { search: '', categoryId: null as number | null, maxPrice: 0 },
+ *   }),
+ *   withEntitiesLoadingCall(productEntityConfig, { fetchEntities: () => ... }),
+ *   withEntitiesSyncToRouteQueryParams(productEntityConfig, {
+ *     fillMissingFilterKeys: true,
+ *   }),
+ *);
+ * // an old url like ?product-filter={"search":"a"} restores search: 'a', and
+ * // the fields it does not carry (categoryId, maxPrice) take their current
+ * // value in the store, or their default if the store has none
  */
 export function withEntitiesSyncToRouteQueryParams<
   Input extends SignalStoreFeatureResult,
@@ -173,6 +197,7 @@ export function withEntitiesSyncToRouteQueryParams<
   restoreOnInit?: boolean;
   skipLoadingCall?: boolean;
   syncFilter?: boolean;
+  fillMissingFilterKeys?: boolean;
   syncPagination?: boolean;
   syncSort?: boolean;
   syncSingleSelection?: boolean;
@@ -222,6 +247,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
+    fillMissingFilterKeys?: boolean;
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -269,6 +295,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
+    fillMissingFilterKeys?: boolean;
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -306,6 +333,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
+    fillMissingFilterKeys?: boolean;
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -345,6 +373,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
+    fillMissingFilterKeys?: boolean;
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -365,6 +394,7 @@ export function withEntitiesSyncToRouteQueryParams<
           getQueryMapperForEntitiesFilter({
             collection: config?.collection,
             filterMapper: config?.filterMapper,
+            fillMissingFilterKeys: config?.fillMissingFilterKeys,
             skipLoadingCall: config?.skipLoadingCall ?? false,
           }),
         ]

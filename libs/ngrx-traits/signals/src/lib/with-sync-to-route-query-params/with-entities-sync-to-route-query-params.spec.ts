@@ -13,6 +13,7 @@ import { filter } from 'rxjs/operators';
 import {
   getFilterQueryMapper,
   withCallStatus,
+  withEntitiesHybridFilter,
   withEntitiesLoadingCall,
   withEntitiesLocalFilter,
   withEntitiesLocalPagination,
@@ -335,6 +336,133 @@ describe('withEntitiesSyncToRouteQueryParams', () => {
         replaceUrl: true,
       });
     }));
+
+    it('should not fill missing filter fields without fillMissingFilterKeys', () => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams({ entity }),
+      );
+      const { store } = init({
+        Store,
+        queryParams: { filter: JSON.stringify({ search: 'foo' }) },
+      });
+      expect(store.entitiesFilter()).toEqual({ search: 'foo' });
+    });
+
+    it('should fill filter fields an old link does not carry with their defaults', () => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: true },
+        ),
+      );
+      // a link created before foo was added to the filter
+      const { store } = init({
+        Store,
+        queryParams: { filter: JSON.stringify({ search: 'foo' }) },
+      });
+      expect(store.entitiesFilter()).toEqual({ search: 'foo', foo: 'bar' });
+    });
+
+    it('should fill filter fields an old link does not carry with their defaults, with a remote filter', () => {
+      const Store = signalStore(
+        remoteStoreFeature(),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: true },
+        ),
+      );
+      const { store } = init({
+        Store,
+        queryParams: { filter: JSON.stringify({ search: 'foo' }) },
+      });
+      expect(store.entitiesFilter()).toEqual({ search: 'foo', foo: 'bar' });
+    });
+
+    it('should keep a null filter field from the url instead of the default', () => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: true },
+        ),
+      );
+      const { store } = init({
+        Store,
+        queryParams: { filter: JSON.stringify({ search: 'foo', foo: null }) },
+      });
+      expect(store.entitiesFilter()).toEqual({ search: 'foo', foo: null });
+    });
+
+    it('should keep filter fields an old link carries that are no longer in the filter', () => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: true },
+        ),
+      );
+      const { store } = init({
+        Store,
+        queryParams: {
+          filter: JSON.stringify({ search: 'foo', foo: 'bar', removed: 1 }),
+        },
+      });
+      expect(store.entitiesFilter()).toEqual({
+        search: 'foo',
+        foo: 'bar',
+        removed: 1,
+      });
+    });
+
+    it('should fill a field missing from a later url with its current value, not the default', fakeAsync(() => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: true },
+        ),
+      );
+      const queryParams = new BehaviorSubject<Record<string, any>>({
+        filter: JSON.stringify({ search: 'a', foo: 'baz' }),
+      });
+      TestBed.configureTestingModule({
+        providers: [
+          Store,
+          provideRouter([]),
+          { provide: ActivatedRoute, useFactory: () => ({ queryParams }) },
+        ],
+      });
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const store = TestBed.inject(Store);
+      tick(400);
+      expect(store.entitiesFilter()).toEqual({ search: 'a', foo: 'baz' });
+
+      // a back navigation to a link without foo
+      queryParams.next({ filter: JSON.stringify({ search: 'b' }) });
+      tick(400);
+      expect(store.entitiesFilter()).toEqual({ search: 'b', foo: 'baz' });
+    }));
+
+    it('should not fill missing filter fields for a custom filterMapper', () => {
+      const Store = signalStore(
+        localStoreFeature(),
+        withEntitiesSyncToRouteQueryParams({
+          entity,
+          fillMissingFilterKeys: true,
+          filterMapper: {
+            filterToQueryParams: (filter: { search: string; foo: string }) =>
+              filter,
+            // a mapper that replaces the whole filter on purpose
+            queryParamsToFilter: (queryParams: Params) =>
+              ({ search: queryParams['search'] }) as any,
+          },
+        }),
+      );
+      const { store } = init({ Store, queryParams: { search: 'foo' } });
+      expect(store.entitiesFilter()).toEqual({ search: 'foo' });
+    });
 
     it('filter url query params should update store, with a generated filterMapper', () => {
       const Store = signalStore(
@@ -1360,6 +1488,33 @@ describe('withEntitiesSyncToRouteQueryParams', () => {
       scroll: 'manual',
     });
   }));
+
+  it('should fill missing filter fields with fillMissingFilterKeys, a collection prefix and a hybrid filter', () => {
+    const Store = signalStore(
+      signalStoreFeature(
+        withEntities({ entity, collection }),
+        withCallStatus({ initialValue: 'loaded', collection }),
+        withEntitiesHybridFilter({
+          entity,
+          collection,
+          defaultFilter: { search: '', foo: 'bar' },
+          filterFn: (entity, filter) =>
+            !filter?.search ||
+            entity?.name.toLowerCase().includes(filter.search.toLowerCase()),
+          isRemoteFilter: () => false,
+        }),
+      ),
+      withEntitiesSyncToRouteQueryParams(
+        { entity, collection },
+        { prefix: 'p', fillMissingFilterKeys: true },
+      ),
+    );
+    const { store } = init({
+      Store,
+      queryParams: { 'p-filter': JSON.stringify({ search: 'a' }) },
+    });
+    expect(store.productEntitiesFilter()).toEqual({ search: 'a', foo: 'bar' });
+  });
 
   it('prefix false should remove collection prefix', fakeAsync(() => {
     // Arrange

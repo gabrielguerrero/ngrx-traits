@@ -43,6 +43,7 @@ withEntitiesSyncToRouteQueryParams(productEntityConfig, { prefix: 'p' });
 | `filterMapper` | How the filter is serialized; `getFilterQueryMapper` builds one from the filter fields | JSON |
 | `onQueryParamsLoaded` | `(store) => void` after the URL state was restored | — |
 | `defaultDebounce` | Debounce for writing state changes back to the URL | — |
+| `fillMissingFilterKeys` | Default JSON filter mapper fills `defaultFilter` keys missing from the URL with current value, else default (top level; not for custom `filterMapper`). Use `null`, not `undefined`, for empty fields | `false` |
 | `skipLoadingCall` | Restore the state without triggering a fetch | `false` |
 | `syncFilter` / `syncPagination` / `syncSort` | Sync those traits | `true` |
 | `syncSingleSelection` | Sync the selected id as `selectedId` | `true` |
