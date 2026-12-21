@@ -174,17 +174,27 @@ export function toFilterOptions<Filter extends Record<string, unknown>>(
  * Each missing key takes the value it has in the current filter, or the
  * default when the current filter has no such key. Keys the url does carry are
  * kept as they are, including null; keys not in defaultFilter are left alone.
- * Top level only.
+ * Top level only by default.
+ *
+ * With options.deep: true it also recurses into nested filter objects: when a
+ * key is present in the url filter and both its url value and its default are
+ * plain objects, the nested keys missing from the url value are filled the same
+ * way (from the nested current value, else the nested default). Arrays, null,
+ * Date and class instances are never recursed into or merged. Warning: map or
+ * dictionary shaped fields like { tags: { a: true } } would get the default's
+ * keys injected, use top level mode or a custom filterMapper for those.
  *
  * The default filter mapper of withEntitiesSyncToRouteQueryParams does this
- * when fillMissingFilterKeys: true; call it from a custom filterMapper to get
- * the same. JSON.stringify drops undefined fields, so a field cleared to
- * undefined would be refilled on restore: declare empty fields as null.
+ * when fillMissingFilterKeys: true (or 'deep'); call it from a custom
+ * filterMapper to get the same. JSON.stringify drops undefined fields, so a
+ * field cleared to undefined would be refilled on restore: declare empty
+ * fields as null.
  */
 export function fillMissingFilterKeys<Filter>(
   filter: Partial<Filter>,
   currentFilter: Filter | undefined,
   defaultFilter: Filter | undefined,
+  options?: { deep?: boolean },
 ): Filter {
   if (
     !filter ||
@@ -198,22 +208,43 @@ export function fillMissingFilterKeys<Filter>(
     currentFilter && typeof currentFilter === 'object'
       ? (currentFilter as Record<string, unknown>)
       : undefined;
+  const defaults = defaultFilter as Record<string, unknown>;
   const result = { ...filter } as Record<string, unknown>;
-  for (const key of Object.keys(defaultFilter)) {
-    if (Object.hasOwn(result, key)) continue;
+  for (const key of Object.keys(defaults)) {
+    if (Object.hasOwn(result, key)) {
+      if (
+        options?.deep &&
+        isPlainObject(result[key]) &&
+        isPlainObject(defaults[key])
+      ) {
+        result[key] = fillMissingFilterKeys(
+          result[key] as Record<string, unknown>,
+          current && isPlainObject(current[key])
+            ? (current[key] as Record<string, unknown>)
+            : undefined,
+          defaults[key] as Record<string, unknown>,
+          options,
+        );
+      }
+      continue;
+    }
     result[key] =
-      current && Object.hasOwn(current, key)
-        ? current[key]
-        : (defaultFilter as Record<string, unknown>)[key];
+      current && Object.hasOwn(current, key) ? current[key] : defaults[key];
   }
   return result as Filter;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 export function getQueryMapperForEntitiesFilter<Filter>(config?: {
   collection?: string;
   filterMapper?: FilterQueryMapper<Filter>;
   skipLoadingCall?: boolean;
-  fillMissingFilterKeys?: boolean;
+  fillMissingFilterKeys?: boolean | 'deep';
 }): QueryMapper<
   typeof config extends { filterMapper: FilterQueryMapper<infer T> }
     ? T
@@ -238,6 +269,7 @@ export function getQueryMapperForEntitiesFilter<Filter>(config?: {
                 JSON.parse(query.filter),
                 currentFilter,
                 defaultFilter,
+                { deep: config.fillMissingFilterKeys === 'deep' },
               )
             : JSON.parse(query.filter)
           : undefined;

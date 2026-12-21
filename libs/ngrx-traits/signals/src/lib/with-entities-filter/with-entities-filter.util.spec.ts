@@ -438,4 +438,174 @@ describe('fillMissingFilterKeys', () => {
     fillMissingFilterKeys(filter, undefined, defaultFilter);
     expect(filter).toEqual({ search: 'foo' });
   });
+
+  describe('deep', () => {
+    type N = {
+      search: string;
+      range: { min: number; max: number };
+      tags: string[];
+      from: Date | null;
+      meta: { a: { b: number; c: number } } | null;
+    };
+    const from = new Date('2026-01-01');
+    const def: N = {
+      search: '',
+      range: { min: 0, max: 100 },
+      tags: ['x'],
+      from,
+      meta: { a: { b: 1, c: 2 } },
+    };
+    const deep = { deep: true };
+
+    it('should fill a nested missing key from the current value', () => {
+      const current: N = {
+        ...def,
+        range: { min: 10, max: 50 },
+      };
+      const result = fillMissingFilterKeys(
+        { search: 'a', range: { min: 5 } } as any,
+        current,
+        def,
+        deep,
+      );
+      expect(result.range).toEqual({ min: 5, max: 50 });
+    });
+
+    it('should fill a nested missing key from the default when current lacks it', () => {
+      const current = { ...def, range: { min: 10 } } as any;
+      expect(
+        fillMissingFilterKeys({ range: { min: 5 } } as any, current, def, deep)
+          .range,
+      ).toEqual({ min: 5, max: 100 });
+      expect(
+        fillMissingFilterKeys(
+          { range: { min: 5 } } as any,
+          undefined,
+          def,
+          deep,
+        ).range,
+      ).toEqual({ min: 5, max: 100 });
+    });
+
+    it('should recurse several levels', () => {
+      const result = fillMissingFilterKeys(
+        { meta: { a: { b: 9 } } } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.meta).toEqual({ a: { b: 9, c: 2 } });
+    });
+
+    it('should keep a nested null from the url', () => {
+      const result = fillMissingFilterKeys(
+        { meta: null } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.meta).toBeNull();
+    });
+
+    it('should keep arrays as leaves, never merged', () => {
+      const result = fillMissingFilterKeys(
+        { tags: ['y'] } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.tags).toEqual(['y']);
+    });
+
+    it('should treat a Date default as a leaf', () => {
+      const urlDate = '2026-02-02T00:00:00.000Z';
+      const result = fillMissingFilterKeys(
+        { from: urlDate } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.from).toBe(urlDate);
+      const withDateObj = new Date('2026-03-03');
+      expect(
+        fillMissingFilterKeys(
+          { from: withDateObj } as any,
+          undefined,
+          def,
+          deep,
+        ).from,
+      ).toBe(withDateObj);
+      expect(
+        fillMissingFilterKeys({ from: { x: 1 } } as any, undefined, def, deep)
+          .from,
+      ).toEqual({ x: 1 });
+    });
+
+    it('should not recurse when the current nested value is not a plain object', () => {
+      const current = { ...def, range: null } as any;
+      expect(
+        fillMissingFilterKeys({ range: { min: 5 } } as any, current, def, deep)
+          .range,
+      ).toEqual({ min: 5, max: 100 });
+    });
+
+    it('should recurse into a null-prototype url object', () => {
+      const range = Object.assign(Object.create(null), { min: 5 });
+      expect(
+        fillMissingFilterKeys({ range } as any, undefined, def, deep).range,
+      ).toEqual({ min: 5, max: 100 });
+    });
+
+    it('should keep the url value when the default is not a plain object', () => {
+      const result = fillMissingFilterKeys(
+        { search: { x: 1 } } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.search).toEqual({ x: 1 });
+    });
+
+    it('should keep the url value when the url value is not a plain object', () => {
+      const result = fillMissingFilterKeys(
+        { range: 5 } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.range).toBe(5);
+    });
+
+    it('should not recurse when deep is false or omitted', () => {
+      expect(
+        fillMissingFilterKeys({ range: { min: 5 } } as any, undefined, def)
+          .range,
+      ).toEqual({ min: 5 });
+      expect(
+        fillMissingFilterKeys({ range: { min: 5 } } as any, undefined, def, {
+          deep: false,
+        }).range,
+      ).toEqual({ min: 5 });
+    });
+
+    it('should leave nested keys not in the default alone', () => {
+      const result = fillMissingFilterKeys(
+        { range: { min: 5, extra: 1 } } as any,
+        undefined,
+        def,
+        deep,
+      );
+      expect(result.range).toEqual({ min: 5, max: 100, extra: 1 });
+    });
+
+    it('should not mutate the inputs', () => {
+      const filter = { range: { min: 5 } } as any;
+      const current = { ...def, range: { min: 10, max: 50 } };
+      const defCopy = structuredClone(def);
+      fillMissingFilterKeys(filter, current, def, deep);
+      expect(filter).toEqual({ range: { min: 5 } });
+      expect(current.range).toEqual({ min: 10, max: 50 });
+      expect(def).toEqual(defCopy);
+    });
+  });
 });

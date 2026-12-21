@@ -43,7 +43,7 @@ import { ParseId, QueryMapper } from './with-sync-to-route-query-params.util';
  * @param config.onQueryParamsLoaded A function to be called when the query params are loaded into the store, (only gets called once).
  * @param config.defaultDebounce The default debounce time to use sync the store changes back to the route query params.
  * @param config.skipLoadingCall When true, restoring state from query params will update the store state but will not trigger a backend call to fetch entities. Default is false.
- * @param config.fillMissingFilterKeys When true, the default filter mapper fills the fields of defaultFilter that the restored url filter does not carry, with their current value or else their default (top level only, extra url fields are kept). Keeps old links working when fields are added to the filter. Has no effect with a custom filterMapper (see fillMissingFilterKeys to do it by hand). Default is false.
+ * @param config.fillMissingFilterKeys When true, the default filter mapper fills the fields of defaultFilter that the restored url filter does not carry, with their current value or else their default (top level only, extra url fields are kept). Use 'deep' to also fill missing keys inside nested filter objects (warning: map shaped nested fields like { tags: { a: true } } get default keys injected, use true or a custom filterMapper for those). Keeps old links working when fields are added to the filter. Has no effect with a custom filterMapper (see fillMissingFilterKeys to do it by hand). Default is false.
  * @param config.parseId How the selected ids read from the url (always strings) are turned back into entity ids: 'string' (default), 'number', or a function returning the id, or undefined to ignore it.
  * @param options - Two-argument form only: the behavior options listed above
  *
@@ -177,6 +177,8 @@ import { ParseId, QueryMapper } from './with-sync-to-route-query-params.util';
  * // an old url like ?product-filter={"search":"a"} restores search: 'a', and
  * // the fields it does not carry (categoryId, maxPrice) take their current
  * // value in the store, or their default if the store has none
+ * // use fillMissingFilterKeys: 'deep' to also fill missing keys inside nested
+ * // filter objects, e.g. { range: { min: 0, max: 100 } }
  */
 export function withEntitiesSyncToRouteQueryParams<
   Input extends SignalStoreFeatureResult,
@@ -197,7 +199,7 @@ export function withEntitiesSyncToRouteQueryParams<
   restoreOnInit?: boolean;
   skipLoadingCall?: boolean;
   syncFilter?: boolean;
-  fillMissingFilterKeys?: boolean;
+  fillMissingFilterKeys?: boolean | 'deep';
   syncPagination?: boolean;
   syncSort?: boolean;
   syncSingleSelection?: boolean;
@@ -247,7 +249,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
-    fillMissingFilterKeys?: boolean;
+    fillMissingFilterKeys?: boolean | 'deep';
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -295,7 +297,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
-    fillMissingFilterKeys?: boolean;
+    fillMissingFilterKeys?: boolean | 'deep';
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -333,7 +335,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
-    fillMissingFilterKeys?: boolean;
+    fillMissingFilterKeys?: boolean | 'deep';
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
@@ -373,7 +375,7 @@ export function withEntitiesSyncToRouteQueryParams<
     restoreOnInit?: boolean;
     skipLoadingCall?: boolean;
     syncFilter?: boolean;
-    fillMissingFilterKeys?: boolean;
+    fillMissingFilterKeys?: boolean | 'deep';
     syncPagination?: boolean;
     syncSort?: boolean;
     syncSingleSelection?: boolean;
