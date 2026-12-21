@@ -445,6 +445,55 @@ describe('withEntitiesSyncToRouteQueryParams', () => {
       expect(store.entitiesFilter()).toEqual({ search: 'b', foo: 'baz' });
     }));
 
+    type RangeFilter = {
+      search: string;
+      range: { min: number; max: number };
+    };
+    const rangeDefaultFilter: RangeFilter = {
+      search: '',
+      range: { min: 0, max: 100 },
+    };
+    const makeStore = (fill: boolean | 'deep') =>
+      signalStore(
+        signalStoreFeature(
+          withEntities({ entity }),
+          withCallStatus({ initialValue: 'loaded' }),
+          withEntitiesLocalFilter({
+            entity,
+            defaultFilter: rangeDefaultFilter,
+            filterFn: () => true,
+          }),
+        ),
+        withEntitiesSyncToRouteQueryParams(
+          { entity },
+          { fillMissingFilterKeys: fill },
+        ),
+      );
+    it('should fill nested filter fields with fillMissingFilterKeys deep', () => {
+      // a link created before range.max was added to the filter
+      const queryParams = {
+        filter: JSON.stringify({ search: 'a', range: { min: 5 } }),
+      };
+      const { store } = init({ Store: makeStore('deep'), queryParams });
+      expect(store.entitiesFilter()).toEqual({
+        search: 'a',
+        range: { min: 5, max: 100 },
+      });
+    });
+
+    it('should not fill nested filter fields with fillMissingFilterKeys true', () => {
+      const { store } = init({
+        Store: makeStore(true),
+        queryParams: {
+          filter: JSON.stringify({ search: 'a', range: { min: 5 } }),
+        },
+      });
+      expect(store.entitiesFilter()).toEqual({
+        search: 'a',
+        range: { min: 5 },
+      });
+    });
+
     it('should not fill missing filter fields for a custom filterMapper', () => {
       const Store = signalStore(
         localStoreFeature(),

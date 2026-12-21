@@ -222,7 +222,7 @@ The `filter` param is usually the longest one, because the filter object is seri
 ?p-filter=%7B%22search%22%3A%22tv%22%2C%22maxPrice%22%3A100%2C%22from%22%3A%222026-08-11T00%3A00%3A00.000Z%22%7D
 ```
 
-Set `fillMissingFilterKeys: true` so old links keep working when fields are added to the filter. When the `filter` param is restored, the fields of `defaultFilter` that it does not carry are filled with the value they have in the current filter, or their default when the current filter has none. Fields the param carries that are no longer in `defaultFilter` are kept as they are. Only top level fields are filled. It is `false` by default, and it only applies to the default JSON mapper, not to a custom `filterMapper`.
+Set `fillMissingFilterKeys: true` so old links keep working when fields are added to the filter. When the `filter` param is restored, the fields of `defaultFilter` that it does not carry are filled with the value they have in the current filter, or their default when the current filter has none. Fields the param carries that are no longer in `defaultFilter` are kept as they are. Only top level fields are filled. Set `fillMissingFilterKeys: 'deep'` to also fill the missing keys inside nested filter objects (for example `range: { min, max }`); it recurses only when both the url value and the default are plain objects, while arrays, `null`, dates and class instances are kept as they are. Careful with map shaped nested fields like `{ tags: { a: true } }`, `'deep'` injects the default keys into them, use `true` or a custom `filterMapper` for those. It is `false` by default, and it only applies to the default JSON mapper, not to a custom `filterMapper`.
 
 ```typescript
 withEntitiesSyncToRouteQueryParams(productEntityConfig, {
@@ -290,7 +290,7 @@ withEntitiesSyncToRouteQueryParams(productEntityConfig, {
 
 `queryParamsToFilter` also receives the store `defaultFilter` and the filter the store holds right now, `(query, defaultFilter, currentFilter)`, to fall back on for what the url does not carry, and it can return `undefined` to leave the filter alone. Set `patch: true` on the mapper when it only maps some of the fields, so the rest are merged instead of replaced.
 
-To get the same fill behavior of the default mapper in a custom one, call `fillMissingFilterKeys(filter, currentFilter, defaultFilter)`, imported from `@ngrx-traits/signals`. It returns the filter with the `defaultFilter` fields it lacks taken from `currentFilter`, or from `defaultFilter` when the current one has none:
+To get the same fill behavior of the default mapper in a custom one, call `fillMissingFilterKeys(filter, currentFilter, defaultFilter, options?)`, imported from `@ngrx-traits/signals`. It returns the filter with the `defaultFilter` fields it lacks taken from `currentFilter`, or from `defaultFilter` when the current one has none:
 
 ```typescript
 import { fillMissingFilterKeys } from '@ngrx-traits/signals';
@@ -319,7 +319,7 @@ filterMapper: {
 },
 ```
 
-The helper fills only absent keys. A key set to `undefined` counts as present, so do not add keys for params the url does not have.
+Pass `{ deep: true }` as the fourth argument to also fill nested objects, same as `'deep'` above. The helper fills only absent keys. A key set to `undefined` counts as present, so do not add keys for params the url does not have.
 
 Also consider `syncPagination: false`, `syncSort: false` or `syncSingleSelection: false` to drop the params you do not need to restore from the url.
 
@@ -334,7 +334,7 @@ Also consider `syncPagination: false`, `syncSort: false` or `syncSingleSelection
 | filterMapper        | Configure how the entities filter is serialize to and from the query params, `getFilterQueryMapper` generates one from the filter fields           | FilterQueryMapper<Filter>                    |
 | onQueryParamsLoaded | Callback to execute something else when the query params are loaded from the store                                                                | `(store) => void`                            |
 | defaultDebounce     | Debounce time for syncing store changes back to the route query params                                                                            | number (milliseconds)                        |
-| fillMissingFilterKeys | When true, the default filter mapper fills the `defaultFilter` fields the url `filter` does not carry with their current value, else their default. No effect with a custom `filterMapper`. Default: false | boolean                                      |
+| fillMissingFilterKeys | When true, the default filter mapper fills the `defaultFilter` fields the url `filter` does not carry with their current value, else their default. `'deep'` also fills nested filter objects. No effect with a custom `filterMapper`. Default: false | boolean \| 'deep'                           |
 | skipLoadingCall     | When true, restoring state from query params will update the store state but will not trigger a backend call to fetch entities. Default: false    | boolean                                      |
 | syncFilter          | Sync entities filter to route query params. Default: true                                                                                         | boolean                                      |
 | syncPagination      | Sync entities pagination to route query params. Default: true                                                                                     | boolean                                      |
